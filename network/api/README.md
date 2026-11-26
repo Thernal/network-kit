@@ -7,6 +7,7 @@ The network contracts. Package `io.thernal.networkkit.network.api`.
 | Type | Is |
 |---|---|
 | `ApiClient` + `get`/`post`/`put`/`patch`/`delete` | calls that return the decoded body or throw `NetworkException` |
+| `postMultipart`, `FilePart` | files sent as `multipart/form-data` |
 | `RequestBuilder` | `parameter`, `header`, `host` in a verb's block |
 | `NetworkError`, `NetworkException`, `NetworkResult`, `networkCall { }`, `map`/`fold`/`getOrNull` | failures as values |
 | `ErrorBody`, `FieldError` | a parsed error body |
@@ -34,7 +35,7 @@ Nothing is re-exported (`api(...)` is not used): declare what a module's own cod
 
 | Library | Where the module uses |
 |---|---|
-| `ktor-client-core` | `HttpResponse`, `HttpMethod`, `ContentType`, `ClientPlugin` (interceptors) |
+| `ktor-client-core` | `HttpResponse`, `HttpMethod`, `ContentType` (a `FilePart`'s too), `ClientPlugin` (interceptors) |
 | `kotlinx-coroutines-core` | the suspend calls, `SessionManager.state` |
 | `kotlinx-serialization-json` + the serialization plugin | `@Serializable` DTOs; `JsonElement` in an unwrapper |
 
@@ -94,7 +95,14 @@ val created: PostDto = client.post("/posts", NewPost(title))
 client.delete<Unit>("/posts/$id")                            // Unit reads no body
 client.get<PostDto>("/avatar") { host("https://cdn.example.com") }   // one call, another host
 client.uploadRaw(presignedUrl, bytes, contentType = ContentType.Image.JPEG)   // no interceptors
+val draft: DraftDto = client.postMultipart(
+    path = "/drafts",
+    parts = listOf(FilePart(name = "photos", fileName = "1.jpg", contentType = ContentType.Image.JPEG, bytes = bytes)),
+)
 ```
+
+`postMultipart` is a call to the app's own backend: auth, app headers, errors and decoding as for `post`, and, like
+every POST, never retried. The request timeout (60 s by default) covers the whole upload.
 
 A `path` is appended to the base URL (`https://api.example.com/v1` + `/posts` → `…/v1/posts`). A trailing slash
 is kept (`categories/` → `…/v1/categories/`): some backends route `categories/` and `categories` apart.
