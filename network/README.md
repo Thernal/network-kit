@@ -67,6 +67,8 @@ Act2Act talks to several hosts; ArenaGo to one with a per-request override. `Api
 makes a client per host over one shared Ktor client, and reads the base URL on every request, so a debug
 console that switches environments at run time works without rebuilding anything. Presigned uploads go
 through a second Ktor client with no interceptors: no token and no app headers reach a storage provider.
+A multipart upload is a call to the app's own backend, so it takes the ordinary client and everything on
+it — auth, app headers, error mapping, decoding — and, as a POST, is never retried.
 
 ## Retries: only what is safe, never against no network
 

@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -11,19 +13,23 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.http.quote
 import io.ktor.http.takeFrom
 import io.ktor.util.reflect.TypeInfo
 import io.thernal.networkkit.network.api.data.cache.CacheValidators
 import io.thernal.networkkit.network.api.data.cache.ConditionalResult
 import io.thernal.networkkit.network.api.data.client.ApiClient
 import io.thernal.networkkit.network.api.data.client.ApiRequest
+import io.thernal.networkkit.network.api.data.client.FilePart
 import io.thernal.networkkit.network.api.domain.ErrorBody
 import io.thernal.networkkit.network.api.domain.NetworkError
 import io.thernal.networkkit.network.api.domain.NetworkException
@@ -120,10 +126,29 @@ internal class KtorApiClient(
         method = request.method
         request.parameters.forEach { (key, value) -> parameter(key = key, value = value) }
         request.headers.forEach { (key, value) -> header(key = key, value = value) }
-        if (request.body != null) {
+        if (request.parts.isNotEmpty()) {
+            check(request.body == null) { "A request has a body or parts, not both." }
+            setBody(multipartContent(request.parts))
+        } else if (request.body != null) {
             contentType(ContentType.Application.Json)
             setBody(body = request.body, bodyType = checkNotNull(request.bodyType) { "A request body needs its type." })
         }
+    }
+
+    private fun multipartContent(parts: List<FilePart>): MultiPartFormDataContent {
+        val data = formData {
+            parts.forEach { part ->
+                val headers = Headers.build {
+                    append(name = HttpHeaders.ContentType, value = part.contentType.toString())
+                    append(
+                        name = HttpHeaders.ContentDisposition,
+                        value = "${ContentDisposition.Parameters.FileName}=${part.fileName.quote()}",
+                    )
+                }
+                append(key = part.name, value = part.bytes, headers = headers)
+            }
+        }
+        return MultiPartFormDataContent(data)
     }
 
     @Suppress("UNCHECKED_CAST")

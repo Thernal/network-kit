@@ -9,6 +9,8 @@ client.post<NewPost, PostDto>("/posts", body)
 client.delete<Unit>("/posts/$id")
 client.get<Avatar>("/a") { host("https://cdn.example.com") }
 client.uploadRaw(url, bytes, contentType = ContentType.Image.JPEG)   // presigned: no auth, no app headers
+val part = FilePart(name = "photos", fileName = "1.jpg", contentType = ContentType.Image.JPEG, bytes = bytes)
+client.postMultipart<DraftDto>("/drafts", parts = listOf(part))   // multipart: auth and app headers, never retried
 ```
 
 ## Failures

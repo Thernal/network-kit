@@ -35,6 +35,16 @@ suspend inline fun <reified B : Any, reified T> ApiClient.post(
     return sendWithBody(method = HttpMethod.Post, path = path, body = body, block = block)
 }
 
+/** Unlike the presigned [ApiClient.uploadRaw], it goes through the interceptors: auth and app headers. */
+suspend inline fun <reified T> ApiClient.postMultipart(
+    path: String,
+    parts: List<FilePart>,
+    block: RequestBuilder.() -> Unit = {},
+): T {
+    val request = RequestBuilder(method = HttpMethod.Post, path = path).apply(block).build()
+    return send(request = request.copy(parts = parts), responseType = typeInfo<T>())
+}
+
 suspend inline fun <reified B : Any, reified T> ApiClient.put(
     path: String,
     body: B,
